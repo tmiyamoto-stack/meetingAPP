@@ -1,0 +1,2227 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meeting Minutes Web App</title>
+    <style>
+        /* ログイン画面 */
+        .login-screen {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background: #f5f7fa;
+        }
+        .login-card {
+            background: white;
+            border-radius: 12px;
+            padding: 40px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 400px;
+        }
+        .login-card h1 { font-size: 22px; color: #2c5282; margin-bottom: 8px; }
+        .login-card p { font-size: 14px; color: #718096; margin-bottom: 24px; }
+        .login-error {
+            background: #fed7d7; color: #9b2c2c;
+            padding: 8px 12px; border-radius: 6px;
+            font-size: 13px; margin-top: 12px; display: none;
+        }
+        .user-info {
+            font-size: 13px;
+            color: #718096;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .user-info .logout-btn {
+            background: none; border: none; color: #e53e3e;
+            cursor: pointer; font-size: 12px; text-decoration: underline;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', 'Hiragino Sans', 'Meiryo', sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        header {
+            background: #2c5282;
+            color: white;
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        header h1 { font-size: 20px; font-weight: 600; }
+        .settings-btn {
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 6px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .settings-btn:hover { background: rgba(255,255,255,0.3); }
+
+        /* 設定モーダル */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            width: 480px;
+            max-width: 90vw;
+        }
+        .modal h2 { font-size: 18px; margin-bottom: 16px; }
+        .modal label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: #555; }
+        .modal input[type="password"],
+        .modal input[type="text"] {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            margin-bottom: 12px;
+        }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+        .btn {
+            padding: 8px 20px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        .btn-primary { background: #2c5282; color: white; }
+        .btn-primary:hover { background: #2b4c7e; }
+        .btn-secondary { background: #e2e8f0; color: #333; }
+        .btn-secondary:hover { background: #cbd5e0; }
+
+        /* メインレイアウト */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+        @media (max-width: 800px) {
+            .main-grid { grid-template-columns: 1fr; }
+            .container { padding: 12px; }
+            header { padding: 12px 16px; }
+            header h1 { font-size: 17px; }
+            .record-controls {
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            .btn-record, .btn-stop {
+                padding: 14px 20px;
+                font-size: 15px;
+                flex: 1 1 auto;
+                justify-content: center;
+                min-width: 0;
+            }
+            .timer { font-size: 20px; order: -1; width: 100%; text-align: center; }
+            .source-selector {
+                flex-direction: column;
+            }
+            .source-option {
+                flex: 1 1 100%;
+                min-width: 0;
+                padding: 12px 14px;
+            }
+            .panel-body { padding: 12px; }
+            textarea { font-size: 16px; /* iOS zoom防止 */ }
+            .transcript-area { min-height: 200px; }
+            .soap-textarea { min-height: 80px; }
+            .btn-generate { font-size: 16px; padding: 14px 24px; }
+            .btn-copy-all { font-size: 14px; padding: 12px 24px; }
+            .copy-btn { padding: 4px 10px; font-size: 12px; }
+            .modal { width: 95vw; padding: 16px; }
+        }
+
+        .panel {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .panel-header {
+            padding: 12px 16px;
+            background: #edf2f7;
+            font-weight: 600;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .panel-body { padding: 16px; }
+
+        /* 録音コントロール */
+        .record-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .btn-record {
+            background: #e53e3e;
+            color: white;
+            padding: 12px 28px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn-record:hover { background: #c53030; }
+        .btn-record.recording {
+            background: #c53030;
+            animation: pulse 1.5s infinite;
+        }
+        .btn-record:disabled { background: #a0aec0; cursor: not-allowed; animation: none; }
+        .btn-stop {
+            background: #718096;
+            color: white;
+            padding: 12px 28px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+        }
+        .btn-stop:hover { background: #4a5568; }
+        .btn-stop:disabled { background: #a0aec0; cursor: not-allowed; }
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(229, 62, 62, 0.4); }
+            50% { box-shadow: 0 0 0 10px rgba(229, 62, 62, 0); }
+        }
+
+        .status {
+            font-size: 13px;
+            color: #718096;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .status .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #a0aec0;
+        }
+        .status .dot.active { background: #e53e3e; animation: blink 1s infinite; }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .timer { font-size: 24px; font-weight: 700; color: #2d3748; font-variant-numeric: tabular-nums; }
+
+        /* テキストエリア */
+        textarea {
+            width: 100%;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 12px;
+            font-size: 14px;
+            font-family: inherit;
+            line-height: 1.6;
+            resize: vertical;
+            color: #333;
+        }
+        textarea:focus { outline: none; border-color: #2c5282; box-shadow: 0 0 0 2px rgba(44,82,130,0.2); }
+        .transcript-area { min-height: 300px; }
+
+        /* 議事録セクション */
+        .soap-section { margin-bottom: 16px; }
+        .soap-section:last-child { margin-bottom: 0; }
+        .soap-label {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+        .soap-label span {
+            font-weight: 700;
+            font-size: 14px;
+            color: #2c5282;
+        }
+        .soap-label .badge {
+            font-size: 11px;
+            font-weight: 500;
+            background: #ebf4ff;
+            color: #2c5282;
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+        .soap-textarea { min-height: 120px; }
+
+        /* コピーボタン */
+        .copy-btn {
+            background: none;
+            border: 1px solid #cbd5e0;
+            border-radius: 4px;
+            padding: 2px 8px;
+            font-size: 12px;
+            cursor: pointer;
+            color: #718096;
+        }
+        .copy-btn:hover { background: #edf2f7; color: #2d3748; }
+        .copy-btn.copied { background: #c6f6d5; color: #276749; border-color: #9ae6b4; }
+
+        /* 全コピーボタン */
+        .copy-all-section {
+            margin-top: 16px;
+            text-align: center;
+        }
+        .btn-copy-all {
+            background: #2c5282;
+            color: white;
+            padding: 10px 32px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 600;
+        }
+        .btn-copy-all:hover { background: #2b4c7e; }
+
+        /* 議事録生成ボタン */
+        .btn-generate {
+            background: #38a169;
+            color: white;
+            padding: 10px 24px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 600;
+            width: 100%;
+            margin-top: 12px;
+        }
+        .btn-generate:hover { background: #2f855a; }
+        .btn-generate:disabled { background: #a0aec0; cursor: not-allowed; }
+
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .error-msg {
+            background: #fed7d7;
+            color: #9b2c2c;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            margin-top: 8px;
+        }
+        .info-msg {
+            background: #ebf8ff;
+            color: #2b6cb0;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            margin-top: 8px;
+        }
+        .help-text {
+            font-size: 12px;
+            color: #a0aec0;
+            margin-top: 4px;
+        }
+
+        /* 入力ソース選択 */
+        .source-selector {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+        .source-option {
+            flex: 1 1 30%;
+            min-width: 180px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 10px 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .source-option:hover { border-color: #a0aec0; }
+        .source-option.selected { border-color: #2c5282; background: #ebf8ff; }
+        .source-option input { display: none; }
+        .source-option .source-title {
+            font-weight: 600;
+            font-size: 14px;
+            color: #2d3748;
+            margin-bottom: 4px;
+        }
+        .source-option .source-desc {
+            font-size: 12px;
+            color: #718096;
+            line-height: 1.4;
+        }
+        .source-option .source-badge {
+            display: inline-block;
+            font-size: 10px;
+            font-weight: 600;
+            padding: 1px 6px;
+            border-radius: 4px;
+            margin-left: 6px;
+        }
+        .badge-recommended { background: #c6f6d5; color: #276749; }
+        .badge-fallback { background: #fefcbf; color: #975a16; }
+
+        /* マイクデバイス選択 */
+        .device-select {
+            margin-top: 8px;
+        }
+        .device-select label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #555;
+        }
+        .device-select select {
+            width: 100%;
+            padding: 6px 10px;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 13px;
+            margin-top: 4px;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+    <!-- ログイン画面 -->
+    <div id="loginScreen" class="login-screen">
+        <div class="login-card">
+            <h1>Meeting Minutes Web App</h1>
+            <p>ログインしてください</p>
+            <input type="text" id="loginUser" placeholder="ユーザーID"
+                style="width:100%; padding:10px 12px; border:1px solid #ddd; border-radius:6px; font-size:15px; margin-bottom:10px;">
+            <input type="password" id="loginPass" placeholder="パスワード"
+                style="width:100%; padding:10px 12px; border:1px solid #ddd; border-radius:6px; font-size:15px; margin-bottom:16px;"
+                onkeydown="if(event.key==='Enter') doLogin()">
+            <button onclick="doLogin()"
+                style="width:100%; padding:10px; background:#2c5282; color:white; border:none; border-radius:6px; font-size:15px; font-weight:600; cursor:pointer;">
+                ログイン
+            </button>
+            <div id="loginError" class="login-error"></div>
+        </div>
+    </div>
+
+    <!-- メイン画面（ログイン後に表示） -->
+    <div id="mainApp" style="display: none;">
+    <header>
+        <h1>Meeting Minutes Web App</h1>
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <div class="user-info">
+                <button class="logout-btn" onclick="doLogout()">ログアウト</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 設定モーダル -->
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal">
+            <h2>API設定</h2>
+            <label>OpenAI API Key（Whisper文字起こし用）</label>
+            <input type="password" id="openaiKey" placeholder="sk-...">
+            <label>Gemini API Key（議事録生成用）</label>
+            <input type="password" id="geminiKey" placeholder="AIzaSy...">
+            <p class="help-text">キーはブラウザのlocalStorageに保存されます（サーバーの.envに設定済みの場合は不要）</p>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeSettings()">キャンセル</button>
+                <button class="btn btn-primary" onclick="saveSettings()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- 録音コントロール -->
+        <div class="panel" style="margin-top: 20px;">
+            <div class="panel-body">
+                <div class="record-controls" id="recordControls">
+                    <button class="btn-record" id="btnRecord" onclick="startRecording()">
+                        ● 面談開始
+                    </button>
+                    <button class="btn-stop" id="btnStop" onclick="stopRecording()" disabled>
+                        ■ 面談終了
+                    </button>
+                    <div class="timer" id="timer">00:00</div>
+                    <div class="status">
+                        <div class="dot" id="statusDot"></div>
+                        <span id="statusText">待機中</span>
+                    </div>
+                </div>
+                <!-- 入力モード選択 -->
+                <div class="source-selector" id="sourceSelector">
+                    <label class="source-option selected" id="optScreen" onclick="selectInputMode('screen')">
+                        <input type="radio" name="inputMode" value="screen" checked>
+                        <div class="source-title">画面共有モード <span class="source-badge badge-recommended">推奨</span></div>
+                        <div class="source-desc">Teamsなどの音声をChromeの画面共有でキャプチャ + マイクで自分の声</div>
+                    </label>
+                    <label class="source-option" id="optMic" onclick="selectInputMode('mic')">
+                        <input type="radio" name="inputMode" value="mic">
+                        <div class="source-title">マイクでリアルタイム <span class="source-badge badge-fallback">対面向け</span></div>
+                        <div class="source-desc">対面面談時にリアルタイム文字起こし。iPhoneを机に置いてスピーカーで通話する場合にも</div>
+                        <div class="source-desc" style="color: #e53e3e; margin-top: 4px;">※ AirPods/イヤホン使用時は相手の声が録音されません。スピーカーに切り替えてください</div>
+                    </label>
+                    <label class="source-option" id="optVirtual" onclick="selectInputMode('virtual')">
+                        <input type="radio" name="inputMode" value="virtual">
+                        <div class="source-title">Teamsデスクトップ用 <span class="source-badge badge-fallback">設定要</span></div>
+                        <div class="source-desc">仮想オーディオ入力（VB-CABLE / Stereo Mix）を直接録音。Teamsをブラウザで開かなくても利用可能</div>
+                    </label>
+                    <label class="source-option" id="optUpload" onclick="selectInputMode('upload')">
+                        <input type="radio" name="inputMode" value="upload">
+                        <div class="source-title">録音・画面収録をアップロード <span class="source-badge badge-recommended">iPhone/AirPods推奨</span></div>
+                        <div class="source-desc">画面収録やボイスメモの録音ファイルをアップロードして文字起こし。iPhoneでAirPodsを使う場合はこの方法を使用</div>
+                    </label>
+                </div>
+                <div id="virtualAudioConfig" style="display:none; margin-bottom: 12px; padding: 10px; background: #f7fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                    <div style="font-size: 12px; font-weight: 600; color: #2d3748; margin-bottom: 8px;">
+                        仮想オーディオ設定（Windows）
+                    </div>
+                    <div style="font-size: 12px; color: #4a5568; margin-bottom: 8px;">
+                        Teamsのスピーカー出力先を「CABLE Input / Stereo Mix」に設定し、下の入力デバイスで同じデバイスを選択してください。
+                    </div>
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
+                        <label style="font-size:12px; color:#4a5568; min-width:120px;">相手音声入力:</label>
+                        <select id="virtualInputDevice" style="flex:1; min-width:220px; padding:6px 8px; border:1px solid #cbd5e0; border-radius:6px; font-size:12px;"></select>
+                        <button class="btn btn-secondary" style="padding:6px 10px; font-size:12px;" onclick="refreshVirtualAudioDevices(true)">
+                            再取得
+                        </button>
+                    </div>
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                        <label style="font-size:12px; color:#4a5568; min-width:120px;">自分のマイク(任意):</label>
+                        <select id="virtualMicDevice" style="flex:1; min-width:220px; padding:6px 8px; border:1px solid #cbd5e0; border-radius:6px; font-size:12px;"></select>
+                    </div>
+                    <div id="virtualDeviceHint" style="font-size:11px; color:#718096; margin-top:8px;"></div>
+                </div>
+                <div id="transcribeModeConfig" style="margin-bottom: 12px; padding: 10px; background: #f7fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                    <label style="display:flex; align-items:center; gap:8px; font-size:12px; color:#2d3748; font-weight:600;">
+                        <input type="checkbox" id="realtimeToggle" checked style="width:14px; height:14px;" onchange="setRealtimeTranscriptionEnabled(this.checked)">
+                        リアルタイム文字起こし
+                    </label>
+                    <div id="realtimeHint" style="font-size:11px; color:#718096; margin-top:6px;">
+                        ON: 30秒ごとに逐次表示 / OFF: 面談終了後に一括処理（API節約）
+                    </div>
+                </div>
+                <!-- ファイルアップロードUI（アップロードモード時のみ表示） -->
+                <div id="uploadArea" style="display: none; margin-bottom: 16px;">
+                    <div id="iosUploadNotice" style="display:none; margin-bottom: 12px; padding: 12px 14px; background: #ebf8ff; border: 1px solid #90cdf4; border-radius: 8px; color: #1a365d; font-size: 13px; line-height: 1.7;">
+                        iPhoneでTeams面談しながらAirPodsを使う場合、ブラウザのリアルタイム録音では相手音声を安定して取れません。通話中に画面収録または通話後にボイスメモで録音し、この画面にアップロードしてください。
+                    </div>
+                    <div id="dropZone" style="border: 2px dashed #cbd5e0; border-radius: 10px; padding: 32px 16px; text-align: center; cursor: pointer; transition: all 0.2s; background: #f7fafc;">
+                        <div style="font-size: 36px; margin-bottom: 8px;">🎙️</div>
+                        <div id="dropZoneTitle" style="font-size: 15px; font-weight: 600; color: #2d3748; margin-bottom: 4px;">ファイルをドラッグ＆ドロップ</div>
+                        <div id="dropZoneDesc" style="font-size: 13px; color: #718096; margin-bottom: 12px;">または下のボタンで選択</div>
+                        <input type="file" id="fileInput" accept="video/*,audio/*,.mp4,.mov,.m4a,.mp3,.wav,.aac,.webm" style="display:none;">
+                        <button class="btn btn-primary" onclick="document.getElementById('fileInput').click()" style="padding: 12px 28px; font-size: 15px;">
+                            録音・録画ファイルを選択
+                        </button>
+                        <div style="font-size: 11px; color: #a0aec0; margin-top: 8px;">対応形式: MP4, MOV, M4A, MP3, WAV（長時間ファイルは自動分割して処理）</div>
+                    </div>
+                    <!-- アップロード進捗 -->
+                    <div id="uploadProgress" style="display: none; margin-top: 12px;">
+                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                            <span class="loading"></span>
+                            <span id="uploadStatusText" style="font-size: 13px; color: #2d3748;">アップロード中...</span>
+                        </div>
+                        <div style="height: 6px; background: #e2e8f0; border-radius: 3px; overflow: hidden;">
+                            <div id="uploadProgressBar" style="height: 100%; width: 0%; background: #2c5282; border-radius: 3px; transition: width 0.3s;"></div>
+                        </div>
+                        <div id="uploadFileName" style="font-size: 12px; color: #718096; margin-top: 4px;"></div>
+                    </div>
+                    <div id="uploadError"></div>
+                    <!-- iOS手順ヘルプ -->
+                    <details style="margin-top: 12px;">
+                        <summary style="cursor: pointer; font-size: 13px; color: #2c5282; font-weight: 600;">iPhoneでの使い方</summary>
+                        <div style="margin-top: 8px; font-size: 13px; color: #555; line-height: 1.8;">
+                            <b>方法1: ボイスメモで録音→アップロード</b><br>
+                            1. ボイスメモアプリで面談を録音<br>
+                            2. 録音完了後、このページで「ファイルを選択」<br>
+                            3. 文字起こし→議事録自動生成<br><br>
+                            <b>方法2: Teams通話の画面収録（AirPods対応）</b><br>
+                            1. コントロールセンターに「画面収録」を追加（設定→コントロールセンター）<br>
+                            2. AirPodsを接続してTeams/Zoom通話を開始<br>
+                            3. コントロールセンター→「画面収録」タップ（3秒後に開始）<br>
+                            4. 面談終了後、赤いバーをタップして収録停止<br>
+                            5. 写真アプリの動画をここにアップロード<br>
+                            <span style="color: #38a169; font-weight: 600;">※ 画面収録はAirPods使用中でも相手の声・自分の声の両方を録音します</span>
+                        </div>
+                    </details>
+                </div>
+                <!-- 音声レベルインジケーター -->
+                <div id="audioLevelContainer" style="display:none; margin-bottom: 12px; padding: 10px; background: #f7fafc; border-radius: 8px; border: 1px solid #e2e8f0;">
+                    <div style="font-size: 12px; font-weight: 600; color: #555; margin-bottom: 6px;">音声入力レベル（相手の声が入っているか確認）</div>
+                    <div id="systemLevelRow" style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                        <span style="font-size: 12px; color: #718096; width: 90px;">システム音声:</span>
+                        <div style="flex: 1; height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden;">
+                            <div id="systemLevel" style="height: 100%; width: 0%; background: #38a169; border-radius: 4px; transition: width 0.1s;"></div>
+                        </div>
+                        <span id="systemLevelText" style="font-size: 11px; color: #a0aec0; width: 30px; text-align: right;">0%</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="font-size: 12px; color: #718096; width: 90px;">マイク:</span>
+                        <div style="flex: 1; height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden;">
+                            <div id="micLevel" style="height: 100%; width: 0%; background: #3182ce; border-radius: 4px; transition: width 0.1s;"></div>
+                        </div>
+                        <span id="micLevelText" style="font-size: 11px; color: #a0aec0; width: 30px; text-align: right;">0%</span>
+                    </div>
+                    <div id="audioWarning" style="display:none; margin-top: 6px; font-size: 12px; color: #e53e3e; font-weight: 600;"></div>
+                </div>
+                <!-- 事前メモ -->
+                <details style="margin-top: 12px;">
+                    <summary style="cursor: pointer; font-size: 14px; font-weight: 600; color: #2c5282;">
+                        事前メモを入力（任意）
+                    </summary>
+                    <div style="margin-top: 8px;">
+                        <textarea id="context" style="min-height: 100px; font-size: 13px;"
+                            placeholder="会議の目的、参加者、前提情報、アジェンダなどを貼り付けてください。&#10;議事録生成時の文脈として利用します。"></textarea>
+                    </div>
+                </details>
+            </div>
+        </div>
+
+        <div class="main-grid">
+            <!-- 左: 文字起こし -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span>文字起こし</span>
+                    <button class="copy-btn" onclick="copyText('transcript')">コピー</button>
+                </div>
+                <div class="panel-body">
+                    <textarea class="transcript-area" id="transcript"
+                        placeholder="録音・画面共有・アップロードを開始すると、ここにリアルタイム文字起こしが表示されます...&#10;&#10;必要に応じて手動編集もできます。"></textarea>
+                    <button class="btn-generate" id="btnGenerate" onclick="generateMinutes()" disabled>
+                        議事録を生成
+                    </button>
+                    <div id="transcriptError"></div>
+                </div>
+            </div>
+
+            <!-- 右: 議事録 -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span>議事録 <span id="modelBadge" style="font-size:11px; font-weight:500; background:#ebf4ff; color:#2c5282; padding:2px 8px; border-radius:10px; margin-left:6px; display:none;"></span></span>
+                    <button class="copy-btn" onclick="copyAllMinutes()">全てコピー</button>
+                </div>
+                <div class="panel-body">
+                    <div class="soap-section">
+                        <div class="soap-label">
+                            <span>議事録</span>
+                            <button class="copy-btn" onclick="copyText('minutesBody')">コピー</button>
+                        </div>
+                        <textarea class="soap-textarea" id="minutesBody" placeholder="会話全体を整理した議事録本文..."></textarea>
+                    </div>
+                    <div class="soap-section">
+                        <div class="soap-label">
+                            <span>要点</span>
+                            <button class="copy-btn" onclick="copyText('keyPoints')">コピー</button>
+                        </div>
+                        <textarea class="soap-textarea" id="keyPoints" placeholder="重要ポイントを箇条書きで整理..."></textarea>
+                    </div>
+                    <div class="soap-section">
+                        <div class="soap-label">
+                            <span>決定事項</span>
+                            <button class="copy-btn" onclick="copyText('decisions')">コピー</button>
+                        </div>
+                        <textarea class="soap-textarea" id="decisions" placeholder="決まったこと、合意事項..."></textarea>
+                    </div>
+                    <div class="soap-section">
+                        <div class="soap-label">
+                            <span>ToDo</span>
+                            <button class="copy-btn" onclick="copyText('todos')">コピー</button>
+                        </div>
+                        <textarea class="soap-textarea" id="todos" placeholder="担当者や期限が分かるアクション..."></textarea>
+                    </div>
+                    <div class="soap-section">
+                        <div class="soap-label">
+                            <span>次回までの宿題</span>
+                            <button class="copy-btn" onclick="copyText('homework')">コピー</button>
+                        </div>
+                        <textarea class="soap-textarea" id="homework" placeholder="持ち帰り事項、次回までの確認事項..."></textarea>
+                    </div>
+                    <div id="minutesError"></div>
+
+                    <div class="copy-all-section">
+                        <button class="btn-copy-all" id="btnCopyAllMinutes" onclick="copyAllMinutes()">
+                            議事録を一括コピー
+                        </button>
+                    </div>
+
+                    <div style="margin-top: 16px; display: flex; gap: 8px; align-items: center;">
+                        <span class="help-text" id="exampleCount" style="white-space: nowrap;"></span>
+                    </div>
+                    <p class="help-text" style="margin-top: 6px;">
+                        生成結果を修正後に一括コピーすると、自動で学習データにも保存されます
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    </div><!-- /mainApp -->
+
+    <script>
+        // --- Auth ---
+        async function checkSession() {
+            try {
+                const res = await fetch('/auth/me');
+                const data = await res.json();
+                if (data.authenticated) {
+                    showMainApp();
+                } else {
+                    showLoginScreen();
+                }
+            } catch {
+                showLoginScreen();
+            }
+        }
+
+        function showLoginScreen() {
+            document.getElementById('loginScreen').style.display = 'flex';
+            document.getElementById('mainApp').style.display = 'none';
+            document.getElementById('loginError').style.display = 'none';
+        }
+
+        async function doLogin() {
+            const user = document.getElementById('loginUser').value.trim();
+            const password = document.getElementById('loginPass').value;
+            const errorEl = document.getElementById('loginError');
+            errorEl.style.display = 'none';
+
+            if (!user || !password) {
+                errorEl.textContent = 'IDとパスワードを入力してください';
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            try {
+                const res = await fetch('/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user, password }),
+                });
+                if (!res.ok) {
+                    const err = await res.json();
+                    errorEl.textContent = err.detail || 'ログインに失敗しました';
+                    errorEl.style.display = 'block';
+                    return;
+                }
+                showMainApp();
+            } catch (e) {
+                errorEl.textContent = 'ログインエラー: ' + e.message;
+                errorEl.style.display = 'block';
+            }
+        }
+
+        function showMainApp() {
+            document.getElementById('loginScreen').style.display = 'none';
+            document.getElementById('mainApp').style.display = 'block';
+            loadExampleCount();
+        }
+
+        async function doLogout() {
+            await fetch('/auth/logout', { method: 'POST' });
+            showLoginScreen();
+        }
+
+        // ページ読み込み時にセッション確認
+        checkSession();
+
+        // --- State ---
+        let mediaRecorder = null;
+        let displayStream = null;
+        let micStream = null;
+        let audioContext = null;
+        let mixedStream = null;
+        let isRecording = false;
+        let chunkInterval = null;
+        let timerInterval = null;
+        let startTime = null;
+        let pendingChunks = [];
+        let transcriptionQueue = Promise.resolve();
+        let virtualStream = null;
+        let originalMinutes = {
+            minutes: '',
+            key_points: '',
+            decisions: '',
+            todos: '',
+            homework: '',
+        };
+        let systemAnalyser = null;
+        let micAnalyser = null;
+        let levelInterval = null;
+        let currentInputMode = 'screen'; // 'screen' or 'mic' or 'virtual'
+        let chunkMaxSystemLevel = 0;
+        let chunkMaxMicLevel = 0;
+        let chunkLevelSamples = 0;
+        let lastDisplaySurface = '';
+        let lastSystemTrackLabel = '';
+        let enableRealtimeTranscription = true;
+        let recordedSessionBlobs = [];
+        const VIRTUAL_SYSTEM_DEVICE_KEY = 'virtual_system_device_id';
+        const VIRTUAL_MIC_DEVICE_KEY = 'virtual_mic_device_id';
+        const REALTIME_TRANSCRIPTION_KEY = 'realtime_transcription_enabled';
+        const MAX_DIRECT_RECORDING_TRANSCRIBE_BYTES = 30 * 1024 * 1024;
+        const MAX_RECORDING_UPLOAD_BYTES = 10 * 1024 * 1024 * 1024;
+
+        const TRANSCRIPT_FILLER_WORDS = new Set([
+            'うん', 'うんうん', 'はい', 'はいはい', 'ええ', 'へえ', 'そう', 'そうだね', 'そうですね',
+            'なるほど', 'それそれ', 'うーん', 'うー'
+        ]);
+
+        // --- iOS/モバイル検出 ---
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const canScreenShare = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+
+        // iOS・画面共有非対応端末ではアップロードモードをデフォルトに
+        if (!canScreenShare) {
+            currentInputMode = 'upload';
+            document.addEventListener('DOMContentLoaded', () => {
+                const optScreen = document.getElementById('optScreen');
+                if (optScreen) {
+                    optScreen.style.display = 'none';
+                }
+                // 仮想オーディオもiOS/モバイルでは不要なので非表示
+                const optVirtual = document.getElementById('optVirtual');
+                if (optVirtual) {
+                    optVirtual.style.display = 'none';
+                }
+                // iOSではアップロードを最優先に見せる
+                const optUpload = document.getElementById('optUpload');
+                const optMic = document.getElementById('optMic');
+                if (optUpload && optMic && optMic.parentElement) {
+                    optMic.parentElement.insertBefore(optUpload, optMic);
+                }
+                // ドロップゾーンのテキストをモバイル向けに
+                const dzTitle = document.getElementById('dropZoneTitle');
+                const dzDesc = document.getElementById('dropZoneDesc');
+                const iosNotice = document.getElementById('iosUploadNotice');
+                if (dzTitle) dzTitle.textContent = '画面収録・ボイスメモをアップロード';
+                if (dzDesc) dzDesc.textContent = 'AirPodsつけたまま通話→画面収録→ここにアップロード';
+                if (iosNotice) iosNotice.style.display = 'block';
+                selectInputMode('upload');
+            });
+        }
+
+        function selectInputMode(mode) {
+            currentInputMode = mode;
+            document.querySelectorAll('.source-option').forEach(el => el.classList.remove('selected'));
+            const targetMap = { screen: 'optScreen', mic: 'optMic', virtual: 'optVirtual', upload: 'optUpload' };
+            const target = document.getElementById(targetMap[mode]);
+            if (target) {
+                target.classList.add('selected');
+                target.querySelector('input').checked = true;
+            }
+
+            // 録音コントロールとアップロードUIの表示切替
+            const recordControls = document.getElementById('recordControls');
+            const uploadArea = document.getElementById('uploadArea');
+            const virtualConfig = document.getElementById('virtualAudioConfig');
+            const transcribeModeConfig = document.getElementById('transcribeModeConfig');
+            if (mode === 'upload') {
+                recordControls.style.display = 'none';
+                uploadArea.style.display = 'block';
+                if (virtualConfig) virtualConfig.style.display = 'none';
+                if (transcribeModeConfig) transcribeModeConfig.style.display = 'none';
+            } else {
+                recordControls.style.display = 'flex';
+                uploadArea.style.display = 'none';
+                if (transcribeModeConfig) transcribeModeConfig.style.display = 'block';
+                if (virtualConfig) {
+                    virtualConfig.style.display = mode === 'virtual' ? 'block' : 'none';
+                }
+                if (mode === 'virtual') {
+                    refreshVirtualAudioDevices(false);
+                }
+            }
+        }
+
+        function getPreferredLoopbackDevice(devices) {
+            if (!devices || !devices.length) return '';
+            const keywords = ['cable output', 'vb-audio', 'stereo mix', 'loopback', 'what u hear'];
+            const hit = devices.find(d => {
+                const label = (d.label || '').toLowerCase();
+                return keywords.some(k => label.includes(k));
+            });
+            return hit ? hit.deviceId : devices[0].deviceId;
+        }
+
+        function updateVirtualDeviceHint(inputDevices, selectedSystemId) {
+            const hint = document.getElementById('virtualDeviceHint');
+            if (!hint) return;
+            if (!inputDevices || !inputDevices.length) {
+                hint.textContent = '入力デバイスが見つかりません。ブラウザのマイク権限を許可して「再取得」を押してください。';
+                return;
+            }
+            const selected = inputDevices.find(d => d.deviceId === selectedSystemId);
+            if (!selected) {
+                hint.textContent = '相手音声入力を選択してください。';
+                return;
+            }
+            hint.textContent = `現在の相手音声入力: ${selected.label || '名称未取得デバイス'}`;
+        }
+
+        async function refreshVirtualAudioDevices(requestPermission = false) {
+            const systemSelect = document.getElementById('virtualInputDevice');
+            const micSelect = document.getElementById('virtualMicDevice');
+            if (!systemSelect || !micSelect || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+                return;
+            }
+
+            if (requestPermission) {
+                try {
+                    const temp = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                    temp.getTracks().forEach(track => track.stop());
+                } catch (e) {
+                    console.warn('virtual device permission check failed:', e);
+                }
+            }
+
+            const devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+            const prevSystem = systemSelect.value || localStorage.getItem(VIRTUAL_SYSTEM_DEVICE_KEY) || '';
+            const prevMic = micSelect.value || localStorage.getItem(VIRTUAL_MIC_DEVICE_KEY) || '';
+            const preferredSystem = devices.some(d => d.deviceId === prevSystem)
+                ? prevSystem
+                : getPreferredLoopbackDevice(devices);
+
+            systemSelect.innerHTML = '';
+            micSelect.innerHTML = '<option value="">追加しない</option>';
+
+            devices.forEach((d, idx) => {
+                const label = d.label || `入力デバイス ${idx + 1}`;
+                const systemOpt = document.createElement('option');
+                systemOpt.value = d.deviceId;
+                systemOpt.textContent = label;
+                systemSelect.appendChild(systemOpt);
+
+                const micOpt = document.createElement('option');
+                micOpt.value = d.deviceId;
+                micOpt.textContent = label;
+                micSelect.appendChild(micOpt);
+            });
+
+            if (preferredSystem) {
+                systemSelect.value = preferredSystem;
+            }
+            if (prevMic && devices.some(d => d.deviceId === prevMic)) {
+                micSelect.value = prevMic;
+            } else {
+                micSelect.value = '';
+            }
+
+            localStorage.setItem(VIRTUAL_SYSTEM_DEVICE_KEY, systemSelect.value || '');
+            localStorage.setItem(VIRTUAL_MIC_DEVICE_KEY, micSelect.value || '');
+            updateVirtualDeviceHint(devices, systemSelect.value || '');
+        }
+
+        function saveVirtualDeviceSelection() {
+            const systemSelect = document.getElementById('virtualInputDevice');
+            const micSelect = document.getElementById('virtualMicDevice');
+            if (systemSelect) {
+                localStorage.setItem(VIRTUAL_SYSTEM_DEVICE_KEY, systemSelect.value || '');
+            }
+            if (micSelect) {
+                localStorage.setItem(VIRTUAL_MIC_DEVICE_KEY, micSelect.value || '');
+            }
+        }
+
+        function getMicConstraints(deviceId = '') {
+            const constraints = {
+                echoCancellation: true,
+                noiseSuppression: true,
+            };
+            if (deviceId) constraints.deviceId = { exact: deviceId };
+            return constraints;
+        }
+
+        function setRealtimeTranscriptionEnabled(enabled) {
+            enableRealtimeTranscription = !!enabled;
+            localStorage.setItem(REALTIME_TRANSCRIPTION_KEY, enableRealtimeTranscription ? '1' : '0');
+            const hint = document.getElementById('realtimeHint');
+            if (hint) {
+                hint.textContent = enableRealtimeTranscription
+                    ? 'ON: 30秒ごとに逐次表示 / OFF: 面談終了後に一括処理（API節約）'
+                    : 'OFF: 面談終了後に一括処理（API節約）';
+            }
+        }
+
+        function loadRealtimeTranscriptionSetting() {
+            const raw = localStorage.getItem(REALTIME_TRANSCRIPTION_KEY);
+            enableRealtimeTranscription = raw !== '0';
+            const toggle = document.getElementById('realtimeToggle');
+            if (toggle) {
+                toggle.checked = enableRealtimeTranscription;
+            }
+            setRealtimeTranscriptionEnabled(enableRealtimeTranscription);
+        }
+
+        // --- Settings ---
+        function openSettings() {
+            document.getElementById('settingsModal').classList.add('active');
+            document.getElementById('openaiKey').value = localStorage.getItem('openai_key') || '';
+            document.getElementById('geminiKey').value = localStorage.getItem('gemini_key') || '';
+        }
+        function closeSettings() {
+            document.getElementById('settingsModal').classList.remove('active');
+        }
+        function saveSettings() {
+            const openaiKey = document.getElementById('openaiKey').value.trim();
+            const geminiKey = document.getElementById('geminiKey').value.trim();
+            if (openaiKey) localStorage.setItem('openai_key', openaiKey);
+            if (geminiKey) localStorage.setItem('gemini_key', geminiKey);
+            closeSettings();
+        }
+
+        // --- Audio Level Monitor ---
+        function startLevelMonitor() {
+            document.getElementById('audioLevelContainer').style.display = 'block';
+            // マイクのみモードではシステム音声行を非表示
+            const systemRow = document.getElementById('systemLevelRow');
+            if (systemRow) {
+                systemRow.style.display = currentInputMode === 'mic' ? 'none' : 'flex';
+            }
+            let noSystemCount = 0;
+            levelInterval = setInterval(() => {
+                if (systemAnalyser) {
+                    const data = new Uint8Array(systemAnalyser.fftSize);
+                    systemAnalyser.getByteTimeDomainData(data);
+                    let sum = 0;
+                    for (let i = 0; i < data.length; i++) {
+                        const v = (data[i] - 128) / 128;
+                        sum += v * v;
+                    }
+                    const rms = Math.sqrt(sum / data.length);
+                    const pct = Math.min(100, Math.round(rms * 500));
+                    document.getElementById('systemLevel').style.width = pct + '%';
+                    document.getElementById('systemLevel').style.background = pct > 5 ? '#38a169' : '#e53e3e';
+                    document.getElementById('systemLevelText').textContent = pct + '%';
+                    chunkMaxSystemLevel = Math.max(chunkMaxSystemLevel, pct);
+                    chunkLevelSamples += 1;
+
+                    if (pct < 1) noSystemCount++;
+                    else noSystemCount = 0;
+
+                    const warn = document.getElementById('audioWarning');
+                    if (currentInputMode !== 'mic' && noSystemCount > 80) { // ~8秒間無音（画面共有/仮想入力モード）
+                        warn.style.display = 'block';
+                        if (currentInputMode === 'virtual') {
+                            warn.textContent = '⚠ 仮想オーディオ入力から音声が来ていません。WindowsのTeamsスピーカー出力先を「CABLE Input / Stereo Mix」に設定し、この画面でも同じ入力を選択してください。';
+                        } else if (lastDisplaySurface && lastDisplaySurface !== 'browser') {
+                            warn.textContent = '⚠ システム音声が検出されません。macOSでは画面/ウィンドウ共有だとTeamsデスクトップアプリ音声が取得できない場合があります。TeamsをChrome/Edgeで開き、ブラウザタブ共有 + 音声共有ONに切り替えてください。';
+                        } else if (
+                            lastSystemTrackLabel &&
+                            (
+                                lastSystemTrackLabel.toLowerCase().includes('soap') ||
+                                lastSystemTrackLabel.toLowerCase().includes('run.app') ||
+                                lastSystemTrackLabel.toLowerCase().includes(location.hostname.toLowerCase())
+                            )
+                        ) {
+                            warn.textContent = '⚠ このアプリ画面のタブを共有している可能性があります。Teams通話中のタブを選び、音声共有をONにしてください。';
+                        } else {
+                            warn.textContent = '⚠ システム音声が検出されません。共有ダイアログで「システム音声を共有」をONにしてください。外部スピーカー接続は主因ではありません。';
+                        }
+                    } else {
+                        warn.style.display = 'none';
+                    }
+                }
+                if (micAnalyser) {
+                    const data = new Uint8Array(micAnalyser.fftSize);
+                    micAnalyser.getByteTimeDomainData(data);
+                    let sum = 0;
+                    for (let i = 0; i < data.length; i++) {
+                        const v = (data[i] - 128) / 128;
+                        sum += v * v;
+                    }
+                    const rms = Math.sqrt(sum / data.length);
+                    const pct = Math.min(100, Math.round(rms * 500));
+                    document.getElementById('micLevel').style.width = pct + '%';
+                    document.getElementById('micLevelText').textContent = pct + '%';
+                    chunkMaxMicLevel = Math.max(chunkMaxMicLevel, pct);
+                    chunkLevelSamples += 1;
+                }
+            }, 100);
+        }
+
+        function stopLevelMonitor() {
+            if (levelInterval) {
+                clearInterval(levelInterval);
+                levelInterval = null;
+            }
+            systemAnalyser = null;
+            micAnalyser = null;
+            document.getElementById('audioLevelContainer').style.display = 'none';
+            document.getElementById('audioWarning').style.display = 'none';
+            lastDisplaySurface = '';
+            lastSystemTrackLabel = '';
+        }
+
+        function resetChunkAudioMetrics() {
+            chunkMaxSystemLevel = 0;
+            chunkMaxMicLevel = 0;
+            chunkLevelSamples = 0;
+        }
+
+        function snapshotChunkAudioMetrics() {
+            return {
+                maxSystemLevel: chunkMaxSystemLevel,
+                maxMicLevel: chunkMaxMicLevel,
+                levelSamples: chunkLevelSamples,
+            };
+        }
+
+        function shouldSendAudioChunk(blob, metrics) {
+            if (!blob || blob.size <= 1000) return false;
+            // 画面共有/仮想入力モードは相手音声の取りこぼしを避けるため送信優先
+            if (currentInputMode === 'screen' || currentInputMode === 'virtual') return true;
+            // レベル情報が取れない環境では従来どおり送信
+            if (!metrics || metrics.levelSamples <= 0) return true;
+            const maxLevel = Math.max(metrics.maxSystemLevel || 0, metrics.maxMicLevel || 0);
+            const threshold = currentInputMode === 'mic' ? 4 : 3;
+            return maxLevel >= threshold;
+        }
+
+        function normalizeTranscriptLine(line) {
+            return (line || '')
+                .replace(/^話者\d+\s*[:：]\s*/, '')
+                .replace(/[。．、,\s!！?？…〜ー]/g, '')
+                .trim()
+                .toLowerCase();
+        }
+
+        function isLikelyFillerLine(line) {
+            const normalized = normalizeTranscriptLine(line);
+            if (!normalized) return true;
+            // 画面共有/仮想入力モードは相手音声の取りこぼしを避けるため、相づち除外はしない
+            if (currentInputMode === 'screen' || currentInputMode === 'virtual') return false;
+            if (TRANSCRIPT_FILLER_WORDS.has(normalized)) return true;
+            if (normalized.length <= 6 && /^(うん)+$/.test(normalized)) return true;
+            if (normalized.length <= 6 && /^(はい)+$/.test(normalized)) return true;
+            return false;
+        }
+
+        function isHardFillerNormalized(normalized) {
+            if (!normalized) return true;
+            if (TRANSCRIPT_FILLER_WORDS.has(normalized)) return true;
+            if (normalized.length <= 10 && /^(うん)+$/.test(normalized)) return true;
+            if (normalized.length <= 10 && /^(はい)+$/.test(normalized)) return true;
+            if (normalized.length <= 10 && /^(ええ)+$/.test(normalized)) return true;
+            return false;
+        }
+
+        function cleanTranscriptionText(rawText, existingText) {
+            const lines = (rawText || '')
+                .split('\n')
+                .map(line => line.trim())
+                .filter(Boolean);
+
+            const existingLines = (existingText || '')
+                .split('\n')
+                .map(line => line.trim())
+                .filter(Boolean);
+            const existingTailNorm = normalizeTranscriptLine(existingLines[existingLines.length - 1] || '');
+
+            const accepted = [];
+            let prevNorm = '';
+            for (const line of lines) {
+                const norm = normalizeTranscriptLine(line);
+                if (!norm) continue;
+                if (currentInputMode === 'mic') {
+                    if (isLikelyFillerLine(line)) continue;
+                } else {
+                    // 画面共有/仮想入力でも「はいはい」等のノイズは除外する
+                    if (isHardFillerNormalized(norm)) continue;
+                }
+                if (norm === prevNorm) continue;
+                if (!accepted.length && norm === existingTailNorm) continue;
+                accepted.push(line);
+                prevNorm = norm;
+            }
+
+            if (!accepted.length) return '';
+
+            const acceptedNorm = accepted.map(normalizeTranscriptLine).join('|');
+            if (acceptedNorm && existingLines.length >= accepted.length) {
+                const tailNorm = existingLines
+                    .slice(-accepted.length)
+                    .map(normalizeTranscriptLine)
+                    .join('|');
+                if (tailNorm === acceptedNorm) return '';
+            }
+            return accepted.join('\n').trim();
+        }
+
+        async function getDisplayStreamForScreenMode() {
+            const candidates = [
+                {
+                    video: true,
+                    audio: {
+                        suppressLocalAudioPlayback: false,
+                        echoCancellation: false,
+                        noiseSuppression: false,
+                        autoGainControl: false,
+                    },
+                    systemAudio: 'include',
+                    selfBrowserSurface: 'exclude',
+                    surfaceSwitching: 'include',
+                    preferCurrentTab: false,
+                },
+                {
+                    video: true,
+                    audio: {
+                        suppressLocalAudioPlayback: false,
+                    },
+                    systemAudio: 'include',
+                    selfBrowserSurface: 'exclude',
+                },
+                {
+                    video: true,
+                    audio: true,
+                    systemAudio: 'include',
+                },
+                {
+                    video: true,
+                    audio: true,
+                },
+            ];
+
+            let lastError = null;
+            for (const constraints of candidates) {
+                try {
+                    return await navigator.mediaDevices.getDisplayMedia(constraints);
+                } catch (e) {
+                    lastError = e;
+                    console.warn('getDisplayMedia retry:', constraints, e);
+                }
+            }
+            throw lastError || new Error('画面共有の開始に失敗しました');
+        }
+
+        // --- Timer ---
+        function updateTimer() {
+            if (!startTime) return;
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            const min = String(Math.floor(elapsed / 60)).padStart(2, '0');
+            const sec = String(elapsed % 60).padStart(2, '0');
+            document.getElementById('timer').textContent = `${min}:${sec}`;
+        }
+
+        // --- Recording ---
+        async function startRecording() {
+            try {
+                if (currentInputMode === 'mic') {
+                    await startMicOnlyRecording();
+                } else if (currentInputMode === 'virtual') {
+                    await startVirtualDeviceRecording();
+                } else {
+                    await startScreenRecording();
+                }
+
+                // 状態更新
+                isRecording = true;
+                document.getElementById('btnRecord').disabled = true;
+                document.getElementById('btnRecord').classList.add('recording');
+                document.getElementById('btnStop').disabled = false;
+                document.getElementById('btnGenerate').disabled = true;
+                document.getElementById('statusDot').classList.add('active');
+                document.getElementById('statusText').textContent = '録音中';
+                document.getElementById('transcript').value = '';
+                document.getElementById('context').value = '';
+                clearMinutesFields();
+                recordedSessionBlobs = [];
+
+                // タイマー開始
+                startTime = Date.now();
+                timerInterval = setInterval(updateTimer, 1000);
+
+                // 音声レベル監視開始
+                startLevelMonitor();
+
+                // チャンク録音開始
+                startChunkRecorder();
+
+                // 30秒ごとに新しいチャンクを開始
+                chunkInterval = setInterval(() => {
+                    rotateRecorder();
+                }, 30000);
+
+            } catch (e) {
+                console.error('録音開始エラー:', e);
+                let msg = `録音開始エラー: ${e.message}`;
+                if (e.name === 'NotAllowedError') {
+                    if (currentInputMode === 'mic') {
+                        msg = isIOS
+                            ? 'マイクへのアクセスが許可されませんでした。Chromeの設定→サイトの設定→マイクで許可してください。'
+                            : 'マイクへのアクセスが許可されませんでした。ブラウザの設定を確認してください。';
+                    } else if (currentInputMode === 'virtual') {
+                        msg = '仮想オーディオ入力へのアクセスが許可されませんでした。ブラウザのマイク権限を確認してください。';
+                    } else {
+                        msg = '画面共有が許可されませんでした。もう一度お試しください。';
+                    }
+                } else if (e.name === 'NotFoundError' && isIOS) {
+                    msg = 'マイクが見つかりません。iPhoneの設定→Chrome→マイクがオンになっているか確認してください。';
+                }
+                showError('transcriptError', msg);
+            }
+        }
+
+        async function startMicOnlyRecording() {
+            micStream = await navigator.mediaDevices.getUserMedia({
+                audio: getMicConstraints(),
+                video: false,
+            });
+
+            // iOS Safari対策: AudioContextを経由せず直接micStreamを使う
+            // AudioContextはsuspended状態で作成されるため録音が無音になる問題を回避
+            mixedStream = micStream;
+
+            // 音声レベル監視用（任意・失敗しても録音には影響しない）
+            try {
+                audioContext = new AudioContext();
+                if (audioContext.state === 'suspended') {
+                    await audioContext.resume();
+                }
+                const micSource = audioContext.createMediaStreamSource(micStream);
+                micAnalyser = audioContext.createAnalyser();
+                micAnalyser.fftSize = 256;
+                micSource.connect(micAnalyser);
+            } catch (e) {
+                console.warn('音声レベル監視の初期化に失敗（録音には影響なし）:', e);
+            }
+        }
+
+        async function startVirtualDeviceRecording() {
+            const warn = document.getElementById('audioWarning');
+            if (warn) {
+                warn.style.display = 'none';
+                warn.textContent = '';
+            }
+
+            const systemSelect = document.getElementById('virtualInputDevice');
+            const micSelect = document.getElementById('virtualMicDevice');
+            if (!systemSelect) {
+                throw new Error('仮想オーディオ設定UIの初期化に失敗しました');
+            }
+
+            if (!systemSelect.value) {
+                await refreshVirtualAudioDevices(true);
+            }
+            if (!systemSelect.value) {
+                throw new Error('相手音声入力デバイスを選択してください（VB-CABLE / Stereo Mix）');
+            }
+            saveVirtualDeviceSelection();
+
+            virtualStream = await navigator.mediaDevices.getUserMedia({
+                audio: {
+                    deviceId: { exact: systemSelect.value },
+                    echoCancellation: false,
+                    noiseSuppression: false,
+                    autoGainControl: false,
+                },
+                video: false,
+            });
+
+            const systemTrack = virtualStream.getAudioTracks()[0];
+            lastDisplaySurface = 'virtual_device';
+            lastSystemTrackLabel = systemTrack && systemTrack.label ? systemTrack.label : 'virtual-input';
+            if (systemTrack) {
+                systemTrack.enabled = true;
+                systemTrack.onmute = () => {
+                    if (warn) {
+                        warn.style.display = 'block';
+                        warn.textContent = '⚠ 仮想オーディオ入力がミュート状態です。Windowsのサウンド設定を確認してください。';
+                    }
+                };
+                systemTrack.onended = () => {
+                    if (warn) {
+                        warn.style.display = 'block';
+                        warn.textContent = '⚠ 仮想オーディオ入力が終了しました。デバイス設定を確認し、再開してください。';
+                    }
+                };
+            }
+
+            const micDeviceId = micSelect ? micSelect.value : '';
+            if (micDeviceId) {
+                try {
+                    micStream = await navigator.mediaDevices.getUserMedia({
+                        audio: getMicConstraints(micDeviceId),
+                        video: false,
+                    });
+                } catch (e) {
+                    console.warn('任意マイクの取得に失敗（相手音声のみ継続）:', e);
+                    micStream = null;
+                }
+            }
+
+            audioContext = new AudioContext();
+            if (audioContext.state === 'suspended') {
+                await audioContext.resume();
+            }
+            const destination = audioContext.createMediaStreamDestination();
+
+            const systemSource = audioContext.createMediaStreamSource(virtualStream);
+            systemSource.connect(destination);
+            systemAnalyser = audioContext.createAnalyser();
+            systemAnalyser.fftSize = 256;
+            systemSource.connect(systemAnalyser);
+
+            if (micStream) {
+                const micSource = audioContext.createMediaStreamSource(micStream);
+                micSource.connect(destination);
+                micAnalyser = audioContext.createAnalyser();
+                micAnalyser.fftSize = 256;
+                micSource.connect(micAnalyser);
+            }
+
+            mixedStream = destination.stream;
+        }
+
+        async function startScreenRecording() {
+            const warn = document.getElementById('audioWarning');
+            if (warn) {
+                warn.style.display = 'none';
+                warn.textContent = '';
+            }
+
+            // 画面共有で音声キャプチャ（環境差を吸収するため複数制約でリトライ）
+            displayStream = await getDisplayStreamForScreenMode();
+            const videoTrack = displayStream.getVideoTracks()[0];
+            if (videoTrack && videoTrack.getSettings) {
+                const settings = videoTrack.getSettings();
+                lastDisplaySurface = settings.displaySurface || '';
+            } else {
+                lastDisplaySurface = '';
+            }
+
+            // マイクも取得（自分の声）
+            try {
+                micStream = await navigator.mediaDevices.getUserMedia({
+                    audio: getMicConstraints(),
+                    video: false,
+                });
+            } catch (e) {
+                console.warn('マイク取得失敗、システム音声のみ録音:', e);
+            }
+
+            // 音声ミックス
+            audioContext = new AudioContext();
+            if (audioContext.state === 'suspended') {
+                await audioContext.resume();
+            }
+            const destination = audioContext.createMediaStreamDestination();
+
+            const systemAudioTracks = displayStream.getAudioTracks();
+            if (systemAudioTracks.length > 0) {
+                systemAudioTracks.forEach(track => {
+                    track.enabled = true;
+                });
+
+                const preferredTrack =
+                    systemAudioTracks.find(track => track.readyState === 'live' && !track.muted) ||
+                    systemAudioTracks[0];
+                lastSystemTrackLabel = preferredTrack && preferredTrack.label ? preferredTrack.label : '';
+
+                if (preferredTrack) {
+                    preferredTrack.onmute = () => {
+                        if (warn) {
+                            warn.style.display = 'block';
+                            warn.textContent = '⚠ 共有されたシステム音声トラックがミュート状態です。共有をいったん停止し、音声共有をONで再開してください。';
+                        }
+                    };
+                    preferredTrack.onended = () => {
+                        if (warn) {
+                            warn.style.display = 'block';
+                            warn.textContent = '⚠ システム音声トラックが終了しました。画面共有をやり直してください。';
+                        }
+                    };
+                }
+
+                let systemSource = null;
+                let displayFallbackAttached = false;
+                let displayFallbackSource = null;
+                try {
+                    // 生きているシステム音声トラックを明示選択し、静音トラック掴みを避ける
+                    systemSource = audioContext.createMediaStreamSource(new MediaStream([preferredTrack]));
+                } catch (e) {
+                    console.warn('system track からの音声入力作成に失敗、displayStreamで再試行:', e);
+                    systemSource = audioContext.createMediaStreamSource(displayStream);
+                }
+
+                systemSource.connect(destination);
+                // 音声レベル監視用
+                systemAnalyser = audioContext.createAnalyser();
+                systemAnalyser.fftSize = 256;
+                systemSource.connect(systemAnalyser);
+
+                // 一部環境で track 単体の入力が無音化するため、低レベル時は displayStream 経由を追加接続
+                setTimeout(() => {
+                    if (!isRecording || !systemAnalyser || !displayStream || displayFallbackAttached) return;
+                    const data = new Uint8Array(systemAnalyser.fftSize);
+                    systemAnalyser.getByteTimeDomainData(data);
+                    let sum = 0;
+                    for (let i = 0; i < data.length; i++) {
+                        const v = (data[i] - 128) / 128;
+                        sum += v * v;
+                    }
+                    const rms = Math.sqrt(sum / data.length);
+                    const pct = Math.min(100, Math.round(rms * 500));
+                    if (pct >= 1) return;
+                    try {
+                        displayFallbackSource = audioContext.createMediaStreamSource(displayStream);
+                        displayFallbackSource.connect(destination);
+                        displayFallbackSource.connect(systemAnalyser);
+                        displayFallbackAttached = true;
+                        console.warn('system audio fallback: attached displayStream source due to low initial level');
+                    } catch (e) {
+                        console.warn('system audio fallback attach failed:', e);
+                    }
+                }, 3000);
+            } else {
+                if (warn) {
+                    warn.style.display = 'block';
+                    warn.textContent = '⚠ システム音声トラックが取得できませんでした。外部スピーカー接続は問題ありません。共有ダイアログで「システム音声を共有」をONにし、Chrome/Edgeでタブ共有を選択してください。';
+                }
+            }
+
+            if (micStream) {
+                const micSource = audioContext.createMediaStreamSource(micStream);
+                micSource.connect(destination);
+                // 音声レベル監視用
+                micAnalyser = audioContext.createAnalyser();
+                micAnalyser.fftSize = 256;
+                micSource.connect(micAnalyser);
+            }
+
+            mixedStream = destination.stream;
+
+            // 画面共有が停止された場合
+            if (videoTrack) {
+                videoTrack.onended = () => {
+                    if (isRecording) stopRecording();
+                };
+            }
+        }
+
+        function getRecorderMimeType() {
+            if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported) {
+                if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) return 'audio/webm;codecs=opus';
+                if (MediaRecorder.isTypeSupported('audio/webm')) return 'audio/webm';
+                if (MediaRecorder.isTypeSupported('audio/mp4')) return 'audio/mp4';
+            }
+            return ''; // ブラウザのデフォルトに任せる
+        }
+
+        function startChunkRecorder() {
+            pendingChunks = [];
+            resetChunkAudioMetrics();
+            const mimeType = getRecorderMimeType();
+            const options = mimeType ? { mimeType } : {};
+            mediaRecorder = new MediaRecorder(mixedStream, options);
+            mediaRecorder.ondataavailable = (e) => {
+                if (e.data.size > 0) pendingChunks.push(e.data);
+            };
+            mediaRecorder.start();
+        }
+
+        function rotateRecorder() {
+            if (!mediaRecorder || mediaRecorder.state !== 'recording') return;
+
+            // 現在のレコーダーを停止
+            const recorder = mediaRecorder;
+            const chunks = pendingChunks;
+            const metrics = snapshotChunkAudioMetrics();
+
+            recorder.onstop = () => {
+                const blobType = getRecorderMimeType() || 'audio/webm';
+                const blob = new Blob(chunks, { type: blobType });
+                handleRecordedChunk(blob, metrics);
+            };
+            recorder.stop();
+
+            // 新しいレコーダー開始
+            startChunkRecorder();
+        }
+
+        async function stopRecording() {
+            isRecording = false;
+
+            // インターバル停止
+            clearInterval(chunkInterval);
+            clearInterval(timerInterval);
+            stopLevelMonitor();
+
+            // 状態更新
+            document.getElementById('btnRecord').disabled = false;
+            document.getElementById('btnRecord').classList.remove('recording');
+            document.getElementById('btnStop').disabled = true;
+            document.getElementById('statusDot').classList.remove('active');
+            document.getElementById('statusText').textContent = '文字起こし処理中...';
+
+            // 最後のチャンクを処理
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                const chunks = pendingChunks;
+                const metrics = snapshotChunkAudioMetrics();
+                await new Promise(resolve => {
+                    mediaRecorder.onstop = () => {
+                        const blobType = getRecorderMimeType() || 'audio/webm';
+                        const blob = new Blob(chunks, { type: blobType });
+                        handleRecordedChunk(blob, metrics);
+                        resolve();
+                    };
+                    mediaRecorder.stop();
+                });
+            }
+
+            // ストリーム停止
+            if (displayStream) {
+                displayStream.getTracks().forEach(t => t.stop());
+                displayStream = null;
+            }
+            if (virtualStream) {
+                virtualStream.getTracks().forEach(t => t.stop());
+                virtualStream = null;
+            }
+            if (micStream) {
+                micStream.getTracks().forEach(t => t.stop());
+                micStream = null;
+            }
+            if (audioContext) {
+                audioContext.close();
+                audioContext = null;
+            }
+            mixedStream = null;
+
+            if (!enableRealtimeTranscription) {
+                try {
+                    await transcribeRecordedSessionBlob();
+                } catch (e) {
+                    showError('transcriptError', `文字起こしエラー: ${e.message}`);
+                    document.getElementById('statusText').textContent = '文字起こしエラー';
+                }
+            }
+
+            // 全ての文字起こしが完了するのを待つ
+            await transcriptionQueue;
+
+            document.getElementById('statusText').textContent = '完了';
+            document.getElementById('btnGenerate').disabled = false;
+
+            // 自動で議事録生成
+            const transcript = document.getElementById('transcript').value.trim();
+            if (transcript) {
+                generateMinutes();
+            }
+        }
+
+        // --- Transcription ---
+        function handleRecordedChunk(blob, metrics) {
+            if (!blob || blob.size <= 1000) return;
+            if (enableRealtimeTranscription) {
+                if (!shouldSendAudioChunk(blob, metrics)) return;
+                queueTranscription(blob, metrics);
+                return;
+            }
+            recordedSessionBlobs.push({ blob, metrics });
+        }
+
+        async function transcribeRecordedSessionBlob() {
+            if (!recordedSessionBlobs.length) return;
+            const chunks = recordedSessionBlobs;
+            recordedSessionBlobs = [];
+
+            const entries = chunks.map(entry => (
+                entry && entry.blob instanceof Blob ? entry : { blob: entry, metrics: null }
+            ));
+            const totalSize = entries.reduce((sum, entry) => sum + (entry.blob?.size || 0), 0);
+            if (totalSize > MAX_RECORDING_UPLOAD_BYTES) {
+                throw new Error(`録音データが大きすぎます（${(totalSize / 1024 / 1024).toFixed(1)}MB）。10GB以下にしてください。`);
+            }
+            const targets = entries.filter(entry => shouldSendAudioChunk(entry.blob, entry.metrics));
+            if (!targets.length) {
+                document.getElementById('statusText').textContent = '文字起こし完了';
+                return;
+            }
+
+            const textarea = document.getElementById('transcript');
+            for (let i = 0; i < targets.length; i++) {
+                const entry = targets[i];
+                document.getElementById('statusText').textContent = `録音データを文字起こし中... (${i + 1}/${targets.length})`;
+                const data = await requestTranscription(entry.blob, entry.metrics);
+                if (data.text && data.text.trim()) {
+                    const cleaned = cleanTranscriptionText(data.text, textarea.value);
+                    if (cleaned) {
+                        textarea.value = textarea.value ? `${textarea.value}\n${cleaned}` : cleaned;
+                        textarea.scrollTop = textarea.scrollHeight;
+                    }
+                }
+            }
+
+            if (textarea.value.trim()) {
+                document.getElementById('btnGenerate').disabled = false;
+            }
+            document.getElementById('statusText').textContent = '文字起こし完了';
+        }
+
+        async function transcribeBlobDirect(blob, filename, contentType) {
+            const formData = new FormData();
+            formData.append('file', blob, filename);
+            const res = await fetch('/transcribe-file', {
+                method: 'POST',
+                body: formData,
+            });
+            if (!res.ok) {
+                let detail = `文字起こし処理に失敗しました（HTTP ${res.status}）`;
+                try { detail = (await res.json()).detail || detail; } catch {}
+                throw new Error(detail);
+            }
+            return await res.json();
+        }
+
+        async function transcribeBlobByChunkUpload(blob, filename, contentType) {
+            const initForm = new FormData();
+            initForm.append('filename', filename);
+            initForm.append('content_type', contentType || 'application/octet-stream');
+            initForm.append('size', String(blob.size));
+
+            const initRes = await fetch('/upload-init', { method: 'POST', body: initForm });
+            if (!initRes.ok) {
+                let detail = `アップロード初期化に失敗しました（HTTP ${initRes.status}）`;
+                try { detail = (await initRes.json()).detail || detail; } catch {}
+                throw new Error(detail);
+            }
+            const initData = await initRes.json();
+            const uploadId = initData.upload_id;
+            const chunkSize = initData.chunk_size || (8 * 1024 * 1024);
+            const totalChunks = initData.total_chunks || Math.ceil(blob.size / chunkSize);
+
+            for (let i = 0; i < totalChunks; i++) {
+                const start = i * chunkSize;
+                const end = Math.min(blob.size, start + chunkSize);
+                const chunkBlob = blob.slice(start, end);
+
+                const chunkForm = new FormData();
+                chunkForm.append('upload_id', uploadId);
+                chunkForm.append('chunk_index', String(i));
+                chunkForm.append('total_chunks', String(totalChunks));
+                chunkForm.append('chunk', chunkBlob, `${filename}.part${i}`);
+
+                document.getElementById('statusText').textContent = `録音データをアップロード中... (${i + 1}/${totalChunks})`;
+                const chunkRes = await fetch('/upload-chunk', { method: 'POST', body: chunkForm });
+                if (!chunkRes.ok) {
+                    let detail = `チャンクアップロード失敗（HTTP ${chunkRes.status}）`;
+                    try { detail = (await chunkRes.json()).detail || detail; } catch {}
+                    throw new Error(detail);
+                }
+            }
+
+            document.getElementById('statusText').textContent = '録音データを結合・文字起こし中...';
+            const completeForm = new FormData();
+            completeForm.append('upload_id', uploadId);
+            completeForm.append('total_chunks', String(totalChunks));
+            completeForm.append('filename', filename);
+            completeForm.append('content_type', contentType || 'application/octet-stream');
+
+            const completeRes = await fetch('/upload-complete', { method: 'POST', body: completeForm });
+            if (!completeRes.ok) {
+                let detail = `文字起こし処理に失敗しました（HTTP ${completeRes.status}）`;
+                try { detail = (await completeRes.json()).detail || detail; } catch {}
+                throw new Error(detail);
+            }
+            return await completeRes.json();
+        }
+
+        function queueTranscription(audioBlob, metrics = null) {
+            transcriptionQueue = transcriptionQueue.then(() => sendTranscription(audioBlob, metrics));
+        }
+
+        async function requestTranscription(audioBlob, metrics = null) {
+            const formData = new FormData();
+            const ext = (getRecorderMimeType() || '').includes('mp4') ? 'mp4' : 'webm';
+            formData.append('audio', audioBlob, `chunk.${ext}`);
+            formData.append('input_mode', currentInputMode);
+            if (currentInputMode === 'screen' || currentInputMode === 'virtual') {
+                formData.append('display_surface', lastDisplaySurface || '');
+                formData.append('system_track_label', lastSystemTrackLabel || '');
+                if (metrics) {
+                    formData.append('max_system_level', String(metrics.maxSystemLevel || 0));
+                    formData.append('max_mic_level', String(metrics.maxMicLevel || 0));
+                    formData.append('level_samples', String(metrics.levelSamples || 0));
+                }
+            }
+
+            const res = await fetch('/transcribe', {
+                method: 'POST',
+                body: formData,
+            });
+
+            if (!res.ok) {
+                let detail = 'Transcription failed';
+                try { detail = (await res.json()).detail || detail; } catch {}
+                throw new Error(detail);
+            }
+
+            return await res.json();
+        }
+
+        async function sendTranscription(audioBlob, metrics = null) {
+            try {
+                document.getElementById('statusText').textContent = '文字起こし中...';
+
+                const data = await requestTranscription(audioBlob, metrics);
+                if (data.text && data.text.trim()) {
+                    const textarea = document.getElementById('transcript');
+                    const cleaned = cleanTranscriptionText(data.text, textarea.value);
+                    if (cleaned) {
+                        if (textarea.value) {
+                            textarea.value += '\n' + cleaned;
+                        } else {
+                            textarea.value = cleaned;
+                        }
+                        textarea.scrollTop = textarea.scrollHeight;
+                    } else {
+                        console.debug('transcript chunk skipped by filter');
+                    }
+                }
+
+                if (isRecording) {
+                    document.getElementById('statusText').textContent = '録音中';
+                }
+            } catch (e) {
+                console.error('文字起こしエラー:', e);
+                showError('transcriptError', `文字起こしエラー: ${e.message}`);
+            }
+        }
+
+        // --- Minutes Generation ---
+        async function generateMinutes() {
+            const transcript = document.getElementById('transcript').value.trim();
+            if (!transcript) {
+                showError('minutesError', '文字起こしテキストがありません。');
+                return;
+            }
+
+            const btn = document.getElementById('btnGenerate');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading"></span>議事録生成中...';
+            document.getElementById('minutesError').innerHTML = '';
+
+            try {
+                const formData = new FormData();
+                formData.append('transcript', transcript);
+                formData.append('context', document.getElementById('context').value.trim());
+
+                const res = await fetch('/generate-minutes', {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.detail || 'Minutes generation failed');
+                }
+
+                const result = await res.json();
+
+                document.getElementById('minutesBody').value = result.minutes || '';
+                document.getElementById('keyPoints').value = result.key_points || '';
+                document.getElementById('decisions').value = result.decisions || '';
+                document.getElementById('todos').value = result.todos || '';
+                document.getElementById('homework').value = result.homework || '';
+
+                originalMinutes = {
+                    minutes: result.minutes || '',
+                    key_points: result.key_points || '',
+                    decisions: result.decisions || '',
+                    todos: result.todos || '',
+                    homework: result.homework || '',
+                };
+
+                const badge = document.getElementById('modelBadge');
+                if (result._model) {
+                    badge.textContent = result._model.includes('pro') ? 'Pro' : 'Flash';
+                    badge.style.display = 'inline';
+                    badge.style.background = result._model.includes('pro') ? '#fefcbf' : '#ebf4ff';
+                    badge.style.color = result._model.includes('pro') ? '#975a16' : '#2c5282';
+                }
+
+                if (result.raw) {
+                    showError('minutesError', 'JSON解析に失敗したため、議事録本文に生成結果をそのまま表示しています。必要に応じて手動修正してください。');
+                }
+            } catch (e) {
+                showError('minutesError', `議事録生成エラー: ${e.message}`);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '議事録を生成';
+            }
+        }
+
+        // --- Save & Learn ---
+        async function saveExample(options = {}) {
+            const {
+                skipValidation = false,
+            } = options;
+            const transcript = document.getElementById('transcript').value.trim();
+            const minutes = document.getElementById('minutesBody').value.trim();
+            const keyPoints = document.getElementById('keyPoints').value.trim();
+            const decisions = document.getElementById('decisions').value.trim();
+            const todos = document.getElementById('todos').value.trim();
+            const homework = document.getElementById('homework').value.trim();
+
+            if (!skipValidation && (!transcript || (!minutes && !keyPoints && !decisions && !todos && !homework))) {
+                showError('minutesError', '文字起こしと議事録の両方が必要です。');
+                throw new Error('文字起こしと議事録の両方が必要です。');
+            }
+
+            try {
+                const formData = new FormData();
+                formData.append('transcript', transcript);
+                formData.append('minutes', minutes);
+                formData.append('key_points', keyPoints);
+                formData.append('decisions', decisions);
+                formData.append('todos', todos);
+                formData.append('homework', homework);
+                formData.append('original_minutes', originalMinutes.minutes);
+                formData.append('original_key_points', originalMinutes.key_points);
+                formData.append('original_decisions', originalMinutes.decisions);
+                formData.append('original_todos', originalMinutes.todos);
+                formData.append('original_homework', originalMinutes.homework);
+                formData.append('context', document.getElementById('context').value.trim());
+
+                const res = await fetch('/save-example', {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.detail || 'Save failed');
+                }
+
+                const result = await res.json();
+                loadExampleCount();
+                return result;
+            } catch (e) {
+                showError('minutesError', `保存エラー: ${e.message}`);
+                throw e;
+            }
+        }
+
+        async function loadExampleCount() {
+            try {
+                const res = await fetch('/examples/count');
+                const data = await res.json();
+                const el = document.getElementById('exampleCount');
+                if (data.count > 0) {
+                    el.textContent = `学習データ: ${data.count}件`;
+                }
+            } catch (e) { /* ignore */ }
+        }
+
+        // loadExampleCount は showMainApp() で呼ばれる
+
+        // --- File Upload ---
+        (function setupUpload() {
+            document.addEventListener('DOMContentLoaded', () => {
+                const dropZone = document.getElementById('dropZone');
+                const fileInput = document.getElementById('fileInput');
+                if (!dropZone || !fileInput) return;
+
+                // ドラッグ＆ドロップ
+                dropZone.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    dropZone.style.borderColor = '#2c5282';
+                    dropZone.style.background = '#ebf8ff';
+                });
+                dropZone.addEventListener('dragleave', () => {
+                    dropZone.style.borderColor = '#cbd5e0';
+                    dropZone.style.background = '#f7fafc';
+                });
+                dropZone.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    dropZone.style.borderColor = '#cbd5e0';
+                    dropZone.style.background = '#f7fafc';
+                    if (e.dataTransfer.files.length > 0) {
+                        handleFileUpload(e.dataTransfer.files[0]);
+                    }
+                });
+
+                // ファイル選択
+                fileInput.addEventListener('change', () => {
+                    if (fileInput.files.length > 0) {
+                        handleFileUpload(fileInput.files[0]);
+                        fileInput.value = ''; // リセット（同じファイルを再選択可能に）
+                    }
+                });
+            });
+        })();
+
+        (function setupVirtualAudioDevices() {
+            document.addEventListener('DOMContentLoaded', () => {
+                loadRealtimeTranscriptionSetting();
+                const systemSelect = document.getElementById('virtualInputDevice');
+                const micSelect = document.getElementById('virtualMicDevice');
+                if (systemSelect) {
+                    systemSelect.addEventListener('change', () => {
+                        saveVirtualDeviceSelection();
+                        refreshVirtualAudioDevices(false);
+                    });
+                }
+                if (micSelect) {
+                    micSelect.addEventListener('change', saveVirtualDeviceSelection);
+                }
+
+                refreshVirtualAudioDevices(false);
+                if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+                    navigator.mediaDevices.addEventListener('devicechange', () => {
+                        refreshVirtualAudioDevices(false);
+                    });
+                }
+            });
+        })();
+
+        async function handleFileUpload(file) {
+            const maxSize = 10 * 1024 * 1024 * 1024; // 10GB
+            if (file.size > maxSize) {
+                showError('uploadError', `ファイルサイズが大きすぎます（${(file.size / 1024 / 1024).toFixed(1)}MB）。10GB以下にしてください。`);
+                return;
+            }
+
+            const progressDiv = document.getElementById('uploadProgress');
+            const progressBar = document.getElementById('uploadProgressBar');
+            const statusText = document.getElementById('uploadStatusText');
+            const fileName = document.getElementById('uploadFileName');
+            const dropZone = document.getElementById('dropZone');
+
+            // UI更新
+            progressDiv.style.display = 'block';
+            dropZone.style.display = 'none';
+            document.getElementById('uploadError').innerHTML = '';
+            fileName.textContent = `${file.name}（${(file.size / 1024 / 1024).toFixed(1)} MB）`;
+            statusText.textContent = 'アップロード準備中...';
+            progressBar.style.width = '0%';
+            progressBar.style.background = '#2c5282';
+
+            // 文字起こし結果をクリア
+            document.getElementById('transcript').value = '';
+            clearMinutesFields();
+
+            try {
+                // 1) 初期化（upload_id, chunk_sizeを取得）
+                const initForm = new FormData();
+                initForm.append('filename', file.name);
+                initForm.append('content_type', file.type || 'application/octet-stream');
+                initForm.append('size', String(file.size));
+
+                const initRes = await fetch('/upload-init', { method: 'POST', body: initForm });
+                if (!initRes.ok) {
+                    let detail = `アップロード初期化に失敗しました（HTTP ${initRes.status}）`;
+                    try { detail = (await initRes.json()).detail || detail; } catch {}
+                    throw new Error(detail);
+                }
+                const initData = await initRes.json();
+                const uploadId = initData.upload_id;
+                const chunkSize = initData.chunk_size || (8 * 1024 * 1024);
+                const totalChunks = initData.total_chunks || Math.ceil(file.size / chunkSize);
+
+                // 2) チャンク送信
+                for (let i = 0; i < totalChunks; i++) {
+                    const start = i * chunkSize;
+                    const end = Math.min(file.size, start + chunkSize);
+                    const chunkBlob = file.slice(start, end);
+
+                    const chunkForm = new FormData();
+                    chunkForm.append('upload_id', uploadId);
+                    chunkForm.append('chunk_index', String(i));
+                    chunkForm.append('total_chunks', String(totalChunks));
+                    chunkForm.append('chunk', chunkBlob, `${file.name}.part${i}`);
+
+                    statusText.textContent = `アップロード中... (${i + 1}/${totalChunks})`;
+                    const chunkRes = await fetch('/upload-chunk', { method: 'POST', body: chunkForm });
+                    if (!chunkRes.ok) {
+                        let detail = `チャンクアップロード失敗（HTTP ${chunkRes.status}）`;
+                        if (chunkRes.status === 401) {
+                            detail = 'セッションが切れています。再ログインしてから再試行してください。';
+                        } else if (chunkRes.status === 413) {
+                            detail = 'チャンクサイズ上限に達しました。ページを再読み込みして再試行してください。';
+                        } else {
+                            try { detail = (await chunkRes.json()).detail || detail; } catch {}
+                        }
+                        throw new Error(detail);
+                    }
+
+                    const pct = Math.min(90, Math.round(((i + 1) / totalChunks) * 90));
+                    progressBar.style.width = pct + '%';
+                }
+
+                // 3) サーバ側で結合 + 文字起こし
+                statusText.textContent = 'ファイル結合・文字起こし処理中（数分かかる場合があります）...';
+                progressBar.style.width = '95%';
+                progressBar.style.background = '#38a169';
+
+                const completeForm = new FormData();
+                completeForm.append('upload_id', uploadId);
+                completeForm.append('total_chunks', String(totalChunks));
+                completeForm.append('filename', file.name);
+                completeForm.append('content_type', file.type || 'application/octet-stream');
+
+                const completeRes = await fetch('/upload-complete', { method: 'POST', body: completeForm });
+                if (!completeRes.ok) {
+                    let detail = `文字起こし処理に失敗しました（HTTP ${completeRes.status}）`;
+                    if (completeRes.status === 401) {
+                        detail = 'セッションが切れています。再ログインしてから再試行してください。';
+                    } else if (completeRes.status === 413) {
+                        detail = 'ファイルサイズが上限を超えています。10GB以下にしてください。';
+                    } else {
+                        try { detail = (await completeRes.json()).detail || detail; } catch {}
+                    }
+                    throw new Error(detail);
+                }
+                const data = await completeRes.json();
+                const text = data.text || '';
+
+                // 文字起こし結果を表示
+                document.getElementById('transcript').value = text;
+                document.getElementById('btnGenerate').disabled = false;
+                statusText.textContent = data.cached ? '文字起こし完了（キャッシュ利用）' : '文字起こし完了';
+                progressBar.style.width = '100%';
+                progressBar.style.background = '#38a169';
+
+                // 自動で議事録生成
+                if (text.trim()) {
+                    setTimeout(() => generateMinutes(), 500);
+                }
+            } catch (e) {
+                showError('uploadError', `エラー: ${e.message}`);
+                statusText.textContent = 'エラーが発生しました';
+                progressBar.style.background = '#e53e3e';
+            }
+
+            // ドロップゾーンを再表示（再アップロード可能に）
+            setTimeout(() => {
+                dropZone.style.display = '';
+            }, 2000);
+        }
+
+        // --- Copy (iOS fallback付き) ---
+        async function clipboardWrite(text) {
+            try {
+                await navigator.clipboard.writeText(text);
+            } catch {
+                // iOS Chrome/Safari フォールバック
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;';
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.select();
+                ta.setSelectionRange(0, text.length);
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            }
+        }
+
+        async function copyText(elementId) {
+            const el = document.getElementById(elementId);
+            const text = el.value;
+            await clipboardWrite(text);
+
+            // ボタンのフィードバック
+            const btn = el.closest('.panel-body')?.querySelector(
+                `.soap-section:has(#${elementId}) .copy-btn`
+            ) || el.closest('.panel')?.querySelector('.panel-header .copy-btn');
+            if (btn) {
+                btn.textContent = 'コピー済';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'コピー';
+                    btn.classList.remove('copied');
+                }, 2000);
+            }
+        }
+
+        async function copyAllMinutes() {
+            const minutes = document.getElementById('minutesBody').value;
+            const keyPoints = document.getElementById('keyPoints').value;
+            const decisions = document.getElementById('decisions').value;
+            const todos = document.getElementById('todos').value;
+            const homework = document.getElementById('homework').value;
+
+            const text = `【議事録】\n${minutes}\n\n【要点】\n${keyPoints}\n\n【決定事項】\n${decisions}\n\n【ToDo】\n${todos}\n\n【次回までの宿題】\n${homework}`;
+            await clipboardWrite(text);
+
+            let saveSucceeded = false;
+            try {
+                await saveExample();
+                saveSucceeded = true;
+            } catch (e) {
+                saveSucceeded = false;
+            }
+
+            // 大きいボタンのフィードバック
+            const bigBtn = document.getElementById('btnCopyAllMinutes');
+            if (bigBtn) {
+                bigBtn.textContent = saveSucceeded ? 'コピーして保存しました!' : 'コピーしました';
+                bigBtn.style.background = saveSucceeded ? '#38a169' : '#2b6cb0';
+                setTimeout(() => {
+                    bigBtn.textContent = '議事録を一括コピー';
+                    bigBtn.style.background = '#2c5282';
+                }, 2000);
+            }
+
+            // ヘッダーの小さいボタンも更新
+            const headerBtn = document.querySelector('.main-grid .panel:last-child .panel-header .copy-btn');
+            if (headerBtn) {
+                headerBtn.textContent = 'コピー済';
+                headerBtn.classList.add('copied');
+                setTimeout(() => {
+                    headerBtn.textContent = '全てコピー';
+                    headerBtn.classList.remove('copied');
+                }, 2000);
+            }
+        }
+
+        function clearMinutesFields() {
+            document.getElementById('minutesBody').value = '';
+            document.getElementById('keyPoints').value = '';
+            document.getElementById('decisions').value = '';
+            document.getElementById('todos').value = '';
+            document.getElementById('homework').value = '';
+        }
+
+        function showError(elementId, msg) {
+            document.getElementById(elementId).innerHTML = `<div class="error-msg">${msg}</div>`;
+        }
+    </script>
+</body>
+</html>
