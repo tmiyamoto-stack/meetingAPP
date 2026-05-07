@@ -107,11 +107,17 @@ start.bat
 最短の流れ:
 
 1. GCP プロジェクト作成
-2. Artifact Registry 作成
-3. Cloud Storage バケット作成
-4. Secret Manager に各シークレット作成
-5. `gcloud builds submit`
-6. `gcloud run deploy`
+2. API 有効化
+3. Artifact Registry 作成
+4. Cloud Storage バケット作成
+5. Secret Manager に各シークレット作成
+6. Cloud Run 実行サービスアカウントへ Secret 参照権限付与
+7. `gcloud builds submit`
+8. `gcloud run deploy`
+9. URL へ `curl -I -L` して公開確認
+
+実検証では、Cloud Build と Cloud Run デプロイ自体はそのまま通りました。  
+一方で、GCP 組織のポリシーによっては `--allow-unauthenticated` だけでは公開 IAM が付かず、URL が `403` になる場合があります。その場合は `allUsers` に `roles/run.invoker` を付けるか、組織ポリシーのない個人プロジェクトでデプロイしてください。
 
 ## 主要な環境変数
 

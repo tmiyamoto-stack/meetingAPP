@@ -39,7 +39,18 @@ gcloud projects create <your-project-id>
 gcloud config set project <your-project-id>
 ```
 
-### 2. Artifact Registry
+### 2. API を有効化
+
+```bash
+gcloud services enable \
+  run.googleapis.com \
+  cloudbuild.googleapis.com \
+  artifactregistry.googleapis.com \
+  secretmanager.googleapis.com \
+  storage.googleapis.com
+```
+
+### 3. Artifact Registry
 
 ```bash
 gcloud artifacts repositories create meeting-minutes-webapp \
@@ -47,13 +58,13 @@ gcloud artifacts repositories create meeting-minutes-webapp \
   --location=asia-northeast1
 ```
 
-### 3. Cloud Storage バケット
+### 4. Cloud Storage バケット
 
 ```bash
 gcloud storage buckets create gs://<your-bucket-name> --location=asia-northeast1
 ```
 
-### 4. Secret Manager
+### 5. Secret Manager
 
 ```bash
 printf %s '<your-gemini-api-key>' | gcloud secrets create gemini-api-key --data-file=-
@@ -76,14 +87,30 @@ printf %s 'admin' | shasum -a 256
 printf %s '<new-value>' | gcloud secrets versions add auth-user --data-file=-
 ```
 
-### 5. Cloud Build
+### 6. Cloud Run 実行サービスアカウントに Secret 参照権限を付与
+
+まず project number を確認します。
+
+```bash
+gcloud projects describe <your-project-id> --format='value(projectNumber)'
+```
+
+次に、表示された project number を使って `PROJECT_NUMBER-compute@developer.gserviceaccount.com` に権限を付けます。
+
+```bash
+gcloud projects add-iam-policy-binding <your-project-id> \
+  --member="serviceAccount:<project-number>-compute@developer.gserviceaccount.com" \
+  --role="roles/secretmanager.secretAccessor"
+```
+
+### 7. Cloud Build
 
 ```bash
 gcloud builds submit \
   --tag asia-northeast1-docker.pkg.dev/<your-project-id>/meeting-minutes-webapp/app:v1
 ```
 
-### 6. Cloud Run デプロイ
+### 8. Cloud Run デプロイ
 
 ```bash
 gcloud run deploy meeting-minutes-webapp \
@@ -100,6 +127,26 @@ gcloud run deploy meeting-minutes-webapp \
   --set-secrets=GEMINI_API_KEY=gemini-api-key:latest,AUTH_USER=auth-user:latest,AUTH_PASS_HASH=auth-pass-hash:latest,SESSION_SECRET=session-secret:latest \
   --set-env-vars=GCS_BUCKET=<your-bucket-name>,ARCHIVE_AUDIO=1,AUDIO_ARCHIVE_PREFIX=audio_archive
 ```
+
+### 9. 公開 URL を確認
+
+```bash
+curl -I -L https://<your-service-url>
+```
+
+`HTTP 200` なら公開アクセスまで通っています。`HTTP 403` の場合は、`--allow-unauthenticated` だけで公開 IAM が付かなかった可能性があります。
+
+```bash
+gcloud run services add-iam-policy-binding meeting-minutes-webapp \
+  --region=asia-northeast1 \
+  --member=allUsers \
+  --role=roles/run.invoker
+```
+
+それでも `allUsers` 付与が失敗する場合は、組織ポリシーで公開 Cloud Run が禁止されています。会社の GCP 組織配下ではこの制限が入っていることがあるので、その場合は以下のどちらかです。
+
+- 個人プロジェクトや制限のないプロジェクトでデプロイする
+- 公開ではなく、認証付きアクセス前提で運用する
 
 ## 長時間ファイルについて note に書くこと
 
